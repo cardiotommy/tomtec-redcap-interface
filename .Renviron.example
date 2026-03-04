@@ -1,0 +1,9 @@
+# Copy this file to .Renviron and fill in your values.
+# .Renviron is gitignored and will never be committed.
+# After editing, restart your R session for changes to take effect.
+
+REDCAP_TOKEN=your_redcap_api_token_here
+REDCAP_ID_TOKEN=your_redcap_id_token_here
+
+# Optional: override the default UNSW REDCap endpoint
+# REDCAP_URI=https://redcap.unsw.edu.au/api/

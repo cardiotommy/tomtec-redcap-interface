@@ -157,6 +157,12 @@ id_token <- Sys.getenv("REDCAP_ID_TOKEN")
 
 Do not add `.Renviron` credential files or any file containing tokens to commits.
 
+A `.Renviron.example` template is provided. To set up credentials locally:
+```bash
+cp .Renviron.example .Renviron
+# edit .Renviron with your actual tokens, then restart R
+```
+
 ## Running the Pipeline
 
 > **Prerequisites:** R ≥ 4.1, all packages installed, access to the UNSW REDCap instance and the TomTec export directory.
