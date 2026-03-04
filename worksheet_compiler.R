@@ -75,5 +75,3 @@ combine_worksheets <- function(path) {
            tte_lateraleprime = (tte_lateraleprime/100))
 }
 
-worksheets <- combine_worksheets(path = choose.dir())
-

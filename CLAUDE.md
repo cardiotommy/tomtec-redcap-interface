@@ -20,14 +20,38 @@ tomtec-redcap-interface/
 ├── README.md               # Minimal project title only
 ├── LICENSE                 # GNU GPL v3
 ├── .gitignore              # R-standard gitignore
+├── .lintr                  # lintr linting configuration
+├── .Renviron.example       # Template for local credentials (copy to .Renviron)
+├── main.R                  # Pipeline entry point — run this to execute the full pipeline
 ├── requisites.R            # Step 1: Load packages and pull REDCap data
-├── worksheet compiler.R    # Step 2: Parse TomTec CSVs and format for REDCap
+├── worksheet_compiler.R    # Step 2: Parse TomTec CSVs and format for REDCap
 └── redcap-push.R           # Step 3: Analyse strain data and write back to REDCap
 ```
 
-There are **no subdirectories**, no test suite, no CI/CD, and no build system.
+There are **no subdirectories**, no test suite, and no CI/CD.
 
 ## Script Roles (Pipeline Order)
+
+### 0. `main.R` — Pipeline Entry Point
+
+The single script to run for a complete import. It:
+
+1. Sources `requisites.R` (loads packages, credentials, pulls REDCap data).
+2. Resolves the TomTec export directory from the `TOMTEC_PATH` env var or the first command-line argument.
+3. Validates the path exists and is non-empty.
+4. Sources `worksheet_compiler.R` and calls `combine_worksheets()`.
+5. Validates that the result contains at least one record.
+6. Calls `redcap_write()` to upload the compiled worksheets.
+7. Sources `redcap-push.R` to run the pre/post-op strain analysis and write status flags.
+
+**Usage:**
+```r
+# In an R session (reads TOMTEC_PATH from .Renviron):
+source("main.R")
+
+# From the command line:
+Rscript main.R /path/to/tomtec/exports
+```
 
 ### 1. `requisites.R` — Setup and Data Retrieval
 
@@ -45,9 +69,9 @@ Establishes the REDCap connection variables (`uri`, `token`, `id_token`) and pop
 
 **Run this first** before any other script. Its output (`redcap_data`, `uri`, `token`) is consumed by the downstream scripts.
 
-### 2. `worksheet compiler.R` — TomTec CSV Parser
+### 2. `worksheet_compiler.R` — TomTec CSV Parser
 
-Defines and calls `combine_worksheets(path)`, which:
+Defines `combine_worksheets(path)` (called by `main.R`), which:
 
 1. Reads all `*.txt` files in the chosen directory (TomTec exports tab/comma-delimited files with a `.txt` extension).
 2. Skips the first 6 header rows of each file.
@@ -60,9 +84,7 @@ Defines and calls `combine_worksheets(path)`, which:
 9. Applies the unit correction `tte_lateraleprime / 100` (converts cm/s from mm/s).
 10. Adds required REDCap metadata columns: `redcap_repeat_instrument = "tte_data"`, `tte_data_complete = "2"`.
 
-The resulting `worksheets` data frame is ready to be written to REDCap via `redcap_write()`.
-
-**Interactive usage:** The path is selected via `choose.dir()` (Windows file dialog). When running headlessly or on Linux/macOS, replace `choose.dir()` with a string path.
+The resulting `worksheets` data frame is returned to `main.R`, which validates it and calls `redcap_write()`.
 
 ### 3. `redcap-push.R` — Strain Analysis and REDCap Write-Back
 
@@ -134,16 +156,9 @@ redcap_write(
 
 Do not change `continue_on_error` to `TRUE` — failures should halt the pipeline to prevent partial writes.
 
-## Security Warning — Hardcoded Credentials
+## Security Warning — Credentials
 
-`requisites.R` contains **hardcoded REDCap API tokens**:
-
-```r
-token    <- "9CE8EE19432714288DB4F92F2E1C5D60"
-id_token <- "16C7BC58EE069F6BFAFCF5FC7A559E24"
-```
-
-**Do not commit real credentials to version control.** The recommended pattern is to load them from environment variables or a `.Renviron` file (already covered by `.gitignore`):
+**Do not commit real credentials to version control.** `requisites.R` loads tokens from environment variables; the `.Renviron` file (already covered by `.gitignore`) is the correct place to store them:
 
 ```r
 # In .Renviron (gitignored):
@@ -167,31 +182,45 @@ cp .Renviron.example .Renviron
 
 > **Prerequisites:** R ≥ 4.1, all packages installed, access to the UNSW REDCap instance and the TomTec export directory.
 
-**Full import workflow:**
-1. Open an R session.
-2. Source `requisites.R` to load packages and pull REDCap data.
-3. Source `worksheet compiler.R` — select the TomTec export folder when prompted. This produces `worksheets`.
-4. Call `redcap_write()` on `worksheets` to upload the compiled echo data.
-5. Source `redcap-push.R` to run the pre/post-op strain analysis and write status flags.
-
-**Headless / non-Windows:** Replace `choose.dir()` in `worksheet compiler.R` with a hardcoded path string, e.g.:
-```r
-worksheets <- combine_worksheets(path = "/path/to/tomtec/exports")
+**First-time setup:**
+```bash
+cp .Renviron.example .Renviron
+# Fill in REDCAP_TOKEN, REDCAP_ID_TOKEN, and TOMTEC_PATH, then restart R
 ```
+
+**Full import (interactive R session):**
+```r
+source("main.R")
+```
+
+**Full import (command line):**
+```bash
+Rscript main.R /path/to/tomtec/exports
+```
+
+The pipeline halts with a clear error message if credentials are missing, the directory is invalid, or no records are found.
+
+## Linting
+
+A `.lintr` file is included. Run linting from an R session with:
+```r
+install.packages("lintr")   # if not already installed
+lintr::lint_dir(".")
+```
+
+Enforced rules: line length ≤ 120 characters, `snake_case` object names, `<-` assignment operator.
 
 ## What This Project Does NOT Have
 
 - **Tests** — no unit or integration tests exist.
 - **CI/CD** — no GitHub Actions or other automation.
-- **Linting** — no `lintr` or `styler` configuration.
 - **Docker** — no containerisation.
-- **Configuration files** — no `.env.example`, `config.yml`, or similar.
 
 When adding features, keep the same minimalist structure. Introduce new scripts only when there is a clearly distinct processing step.
 
 ## TomTec Field Name Reference
 
-The full mapping from TomTec internal codes to REDCap field names (from `worksheet compiler.R`):
+The full mapping from TomTec internal codes to REDCap field names (from `worksheet_compiler.R`):
 
 | TomTec Field (after `clean_names` + prefix strip) | REDCap Field        | Measurement                            |
 |----------------------------------------------------|---------------------|----------------------------------------|

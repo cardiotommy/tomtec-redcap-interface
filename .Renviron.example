@@ -5,5 +5,8 @@
 REDCAP_TOKEN=your_redcap_api_token_here
 REDCAP_ID_TOKEN=your_redcap_id_token_here
 
+# Path to the folder containing TomTec .txt export files
+TOMTEC_PATH=/path/to/tomtec/exports
+
 # Optional: override the default UNSW REDCap endpoint
 # REDCAP_URI=https://redcap.unsw.edu.au/api/
